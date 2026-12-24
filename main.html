@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ôn Tập Tiếng Anh Lớp 3 - Học Kì I | TH Hùng Vương</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Nunito & Baloo 2 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #fff7ed 0%, #e0f2fe 50%, #f0fdf4 100%);
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-title {
+      font-family: 'Baloo 2', cursive;
+    }
+    /* 3D Flashcard Flip Animation */
+    .perspective {
+      perspective: 1200px;
+    }
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+    .flashcard-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flashcard-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.12), 0 6px 0 rgba(0,0,0,0.06);
+    }
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .btn-bouncy {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-bouncy:active {
+      transform: translateY(3px) scale(0.98);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-14">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-yellow-300 text-blue-900 flex items-center justify-center text-2xl shadow-md border-2 border-white">
+          🌟
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold leading-tight tracking-wide">
+            Ôn Tập Tiếng Anh Lớp 3
+          </h1>
+          <p class="text-xs sm:text-sm text-sky-100 font-semibold">
+            Trường Tiểu học Hùng Vương • Học kì I (2026–2027)
+          </p>
+        </div>
+      </div>
+
+      <button id="toggleVoiceBtn" onclick="toggleVoiceAccent()" class="btn-bouncy bg-white/20 hover:bg-white/30 backdrop-blur px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border border-white/30" title="Đổi giọng đọc Anh-Mỹ / Anh-Anh">
+        <span>🔊</span>
+        <span id="voiceLabel">Giọng: en-US</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 mt-5 space-y-5">
+
+    <!-- 3 Main Tabs -->
+    <nav class="grid grid-cols-3 gap-2.5 sm:gap-3" aria-label="Chế độ học tập">
+      <button onclick="switchMode('flashcards')" id="tab-flashcards" class="mode-tab btn-bouncy rounded-2xl p-3 sm:p-3.5 font-bold text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-md border-2 transition-all">
+        <span class="text-xl">🗂️</span>
+        <span>Từ vựng</span>
+      </button>
+      <button onclick="switchMode('test')" id="tab-test" class="mode-tab btn-bouncy rounded-2xl p-3 sm:p-3.5 font-bold text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-md border-2 transition-all">
+        <span class="text-xl">📝</span>
+        <span>Bài Test Tổng Hợp</span>
+      </button>
+      <button onclick="switchMode('analytics')" id="tab-analytics" class="mode-tab btn-bouncy rounded-2xl p-3 sm:p-3.5 font-bold text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-md border-2 transition-all relative">
+        <span class="text-xl">📊</span>
+        <span>Phân tích lỗi sai</span>
+        <span id="mistakeBadgeCount" class="hidden absolute -top-2 -right-1 bg-rose-500 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full shadow border border-white">0</span>
+      </button>
+    </nav>
+
+    <!-- Unit Selector Bar (shown only in Flashcards mode) -->
+    <section id="unitSelectorSection" class="bg-white/90 backdrop-blur rounded-3xl p-3.5 shadow-sm border border-sky-100">
+      <div class="flex items-center justify-between mb-2 px-1">
+        <span class="text-xs sm:text-sm font-extrabold text-sky-700 uppercase tracking-wider">Chọn bài học (Unit 0 → Unit 10)</span>
+        <span id="currentUnitBadge" class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">Starter</span>
+      </div>
+      <div id="unitPills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <!-- Pills injected by JS -->
+      </div>
+    </section>
+
+    <!-- Dynamic Content -->
+    <section id="appContent" class="animate-pop"></section>
+
+  </main>
+
+  <!-- Toast Message Box -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-5 py-2.5 rounded-2xl shadow-xl font-bold text-sm pointer-events-none opacity-0 transition-opacity duration-300 z-50 text-center max-w-[90vw]">
+    Thông báo
+  </div>
+
+  <!-- Custom Confirm Modal (No window.confirm()) -->
+  <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border-2 border-rose-100 text-center animate-pop">
+      <div class="text-5xl mb-3">🗑️</div>
+      <h3 class="text-xl font-extrabold text-slate-800 mb-2">Xóa lịch sử ôn tập?</h3>
+      <p class="text-sm font-semibold text-slate-600 mb-5">
+        Toàn bộ số lần đúng, sai của các từ vựng sẽ được đặt lại từ đầu. Em chắc chắn nhé?
+      </p>
+      <div class="flex gap-3 justify-center">
+        <button onclick="closeConfirmModal()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-5 py-2.5 rounded-2xl">
+          Hủy
+        </button>
+        <button onclick="confirmClearHistory()" class="btn-bouncy bg-rose-500 hover:bg-rose-600 text-white font-extrabold px-5 py-2.5 rounded-2xl shadow">
+          Xóa ngay
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DỮ LIỆU TỪ VỰNG TIẾNG ANH LỚP 3 - HKI (UNIT 0 ĐẾN UNIT 10)
+    // =========================================================================
+    const UNITS_DATA = [
+      {
+        id: 0, short: "Starter", title: "Starter – Numbers & Alphabet", emoji: "🔢", color: "from-orange-400 to-amber-500",
+        vocab: [
+          { en: "number", vi: "số đếm", emoji: "🔢" },
+          { en: "one", vi: "một (1)", emoji: "1️⃣" },
+          { en: "two", vi: "hai (2)", emoji: "2️⃣" },
+          { en: "three", vi: "ba (3)", emoji: "3️⃣" },
+          { en: "four", vi: "bốn (4)", emoji: "4️⃣" },
+          { en: "five", vi: "năm (5)", emoji: "5️⃣" },
+          { en: "six", vi: "sáu (6)", emoji: "6️⃣" },
+          { en: "seven", vi: "bảy (7)", emoji: "7️⃣" },
+          { en: "eight", vi: "tám (8)", emoji: "8️⃣" },
+          { en: "nine", vi: "chín (9)", emoji: "9️⃣" },
+          { en: "ten", vi: "mười (10)", emoji: "🔟" },
+          { en: "letter A", vi: "chữ cái A", emoji: "🔤" }
+        ]
+      },
+      {
+        id: 1, short: "Unit 1", title: "Unit 1: Hello", emoji: "👋", color: "from-sky-400 to-blue-500",
+        vocab: [
+          { en: "hello", vi: "xin chào", emoji: "👋" },
+          { en: "hi", vi: "chào bạn", emoji: "😊" },
+          { en: "goodbye", vi: "tạm biệt", emoji: "🙋" },
+          { en: "bye", vi: "tạm biệt (ngắn)", emoji: "👋" },
+          { en: "fine", vi: "khỏe", emoji: "😄" },
+          { en: "thank you", vi: "cảm ơn", emoji: "🙏" },
+          { en: "Ben", vi: "tên riêng: Ben", emoji: "👦" },
+          { en: "Mai", vi: "tên riêng: Mai", emoji: "👧" },
+          { en: "Minh", vi: "tên riêng: Minh", emoji: "👦" },
+          { en: "Lucy", vi: "tên riêng: Lucy", emoji: "👧" }
+        ]
+      },
+      {
+        id: 2, short: "Unit 2", title: "Unit 2: Our names", emoji: "🪪", color: "from-emerald-400 to-teal-500",
+        vocab: [
+          { en: "my", vi: "của tôi", emoji: "👤" },
+          { en: "your", vi: "của bạn", emoji: "👉" },
+          { en: "his", vi: "của cậu ấy", emoji: "👦" },
+          { en: "her", vi: "của cô ấy", emoji: "👧" },
+          { en: "our", vi: "của chúng tôi", emoji: "👨‍👩‍👧‍👦" },
+          { en: "name", vi: "tên", emoji: "🪪" },
+          { en: "what", vi: "cái gì", emoji: "❓" },
+          { en: "how", vi: "thế nào", emoji: "🤔" }
+        ]
+      },
+      {
+        id: 3, short: "Unit 3", title: "Unit 3: Our friends", emoji: "🤝", color: "from-violet-400 to-purple-500",
+        vocab: [
+          { en: "friend", vi: "bạn bè", emoji: "🧑‍🤝‍🧑" },
+          { en: "Mr", vi: "ông / thầy", emoji: "👨‍🏫", speak: "Mister" },
+          { en: "Ms", vi: "cô / bà", emoji: "👩‍🏫", speak: "Miss" },
+          { en: "teacher", vi: "giáo viên", emoji: "🧑‍🏫" },
+          { en: "this", vi: "này / đây", emoji: "👇" },
+          { en: "that", vi: "kia / đó", emoji: "👉" },
+          { en: "yes", vi: "vâng / có", emoji: "✅" },
+          { en: "no", vi: "không", emoji: "❌" }
+        ]
+      },
+      {
+        id: 4, short: "Unit 4", title: "Unit 4: Our bodies", emoji: "👀", color: "from-pink-400 to-rose-500",
+        vocab: [
+          { en: "ear", vi: "tai (1 bên)", emoji: "👂" },
+          { en: "ears", vi: "đôi tai", emoji: "👂" },
+          { en: "eye", vi: "mắt (1 bên)", emoji: "👁️" },
+          { en: "eyes", vi: "đôi mắt", emoji: "👀" },
+          { en: "face", vi: "khuôn mặt", emoji: "😊" },
+          { en: "hair", vi: "tóc", emoji: "💇" },
+          { en: "hand", vi: "bàn tay", emoji: "✋" },
+          { en: "mouth", vi: "miệng", emoji: "👄" },
+          { en: "nose", vi: "mũi", emoji: "👃" },
+          { en: "neck", vi: "cổ", emoji: "🧣" },
+          { en: "open", vi: "mở", emoji: "👐" },
+          { en: "touch", vi: "chạm vào", emoji: "☝️" }
+        ]
+      },
+      {
+        id: 5, short: "Unit 5", title: "Unit 5: My hobbies", emoji: "🎨", color: "from-amber-400 to-orange-500",
+        vocab: [
+          { en: "hobby", vi: "sở thích", emoji: "⭐" },
+          { en: "like", vi: "thích", emoji: "❤️" },
+          { en: "cook", vi: "nấu ăn", emoji: "🍳" },
+          { en: "dance", vi: "nhảy múa", emoji: "💃" },
+          { en: "paint", vi: "vẽ bằng màu", emoji: "🎨" },
+          { en: "run", vi: "chạy", emoji: "🏃" },
+          { en: "sing", vi: "hát", emoji: "🎤" },
+          { en: "swim", vi: "bơi", emoji: "🏊" },
+          { en: "walk", vi: "đi bộ", emoji: "🚶" },
+          { en: "draw", vi: "vẽ", emoji: "✏️" }
+        ]
+      },
+      {
+        id: 6, short: "Unit 6", title: "Unit 6: Our school", emoji: "🏫", color: "from-cyan-400 to-sky-500",
+        vocab: [
+          { en: "school", vi: "trường học", emoji: "🏫" },
+          { en: "classroom", vi: "lớp học", emoji: "🧑‍🎓" },
+          { en: "library", vi: "thư viện", emoji: "📚" },
+          { en: "playground", vi: "sân chơi", emoji: "🛝" },
+          { en: "computer room", vi: "phòng tin học", emoji: "💻" },
+          { en: "art room", vi: "phòng mỹ thuật", emoji: "🖌️" },
+          { en: "music room", vi: "phòng âm nhạc", emoji: "🎵" },
+          { en: "gym", vi: "phòng thể chất", emoji: "🤸" }
+        ]
+      },
+      {
+        id: 7, short: "Unit 7", title: "Unit 7: Classroom instructions", emoji: "📖", color: "from-indigo-400 to-blue-600",
+        vocab: [
+          { en: "open", vi: "mở ra", emoji: "📖" },
+          { en: "close", vi: "đóng lại", emoji: "📕" },
+          { en: "come in", vi: "đi vào", emoji: "🚪" },
+          { en: "go out", vi: "đi ra", emoji: "🚶" },
+          { en: "sit down", vi: "ngồi xuống", emoji: "🪑" },
+          { en: "stand up", vi: "đứng lên", emoji: "🧍" },
+          { en: "speak", vi: "nói", emoji: "🗣️" },
+          { en: "book", vi: "quyển sách", emoji: "📘" },
+          { en: "read", vi: "đọc", emoji: "🤓" },
+          { en: "please", vi: "làm ơn", emoji: "🙏" }
+        ]
+      },
+      {
+        id: 8, short: "Unit 8", title: "Unit 8: My school things", emoji: "🎒", color: "from-lime-500 to-emerald-500",
+        vocab: [
+          { en: "school things", vi: "đồ dùng học tập", emoji: "📐" },
+          { en: "pen", vi: "bút mực", emoji: "🖊️" },
+          { en: "ruler", vi: "thước kẻ", emoji: "📏" },
+          { en: "school bag", vi: "cặp sách", emoji: "🎒" },
+          { en: "pencil", vi: "bút chì", emoji: "✏️" },
+          { en: "pencil case", vi: "hộp bút", emoji: "🧰" },
+          { en: "notebook", vi: "quyển vở", emoji: "📓" },
+          { en: "eraser", vi: "cục tẩy", emoji: "🧽" }
+        ]
+      },
+      {
+        id: 9, short: "Unit 9", title: "Unit 9: Colours", emoji: "🌈", color: "from-fuchsia-400 to-pink-500",
+        vocab: [
+          { en: "colour", vi: "màu sắc", emoji: "🌈" },
+          { en: "blue", vi: "màu xanh dương", emoji: "🔵" },
+          { en: "brown", vi: "màu nâu", emoji: "🟤" },
+          { en: "red", vi: "màu đỏ", emoji: "🔴" },
+          { en: "yellow", vi: "màu vàng", emoji: "🟡" },
+          { en: "orange", vi: "màu cam", emoji: "🟠" },
+          { en: "green", vi: "màu xanh lá", emoji: "🟢" },
+          { en: "white", vi: "màu trắng", emoji: "⚪" },
+          { en: "black", vi: "màu đen", emoji: "⚫" }
+        ]
+      },
+      {
+        id: 10, short: "Unit 10", title: "Unit 10: Break time activities", emoji: "⚽", color: "from-teal-400 to-cyan-600",
+        vocab: [
+          { en: "break time", vi: "giờ ra chơi", emoji: "🔔" },
+          { en: "play", vi: "chơi", emoji: "🎮" },
+          { en: "chat", vi: "trò chuyện", emoji: "💬" },
+          { en: "badminton", vi: "cầu lông", emoji: "🏸" },
+          { en: "basketball", vi: "bóng rổ", emoji: "🏀" },
+          { en: "chess", vi: "cờ vua", emoji: "♟️" },
+          { en: "football", vi: "bóng đá", emoji: "⚽" },
+          { en: "table tennis", vi: "bóng bàn", emoji: "🏓" },
+          { en: "volleyball", vi: "bóng chuyền", emoji: "🏐" },
+          { en: "word puzzle", vi: "trò chơi ô chữ", emoji: "🧩" }
+        ]
+      }
+    ];
+
+    // Tạo danh sách phẳng duy nhất theo từ tiếng Anh (tránh trùng key khi lưu lịch sử)
+    function getAllVocabUnique() {
+      const seen = new Set();
+      const list = [];
+      UNITS_DATA.forEach(u => {
+        u.vocab.forEach(v => {
+          const key = v.en.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            list.push({ ...v, key, unitId: u.id, unitShort: u.short });
+          }
+        });
+      });
+      return list;
+    }
+
+    const ALL_VOCAB = getAllVocabUnique();
+
+    // =========================================================================
+    // LƯU TRỮ LỊCH SỬ & PHÂN TÍCH LỖI SAI (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'hv_english3_stats_v1';
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveStats(stats) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+      } catch (e) {
+        console.error("Không thể lưu localStorage:", e);
+      }
+      updateMistakeBadge();
+    }
+
+    function recordAnswer(wordKey, isCorrect) {
+      const stats = loadStats();
+      if (!stats[wordKey]) {
+        stats[wordKey] = { correct: 0, wrong: 0, lastWrong: false };
+      }
+      if (isCorrect) {
+        stats[wordKey].correct += 1;
+        stats[wordKey].lastWrong = false;
+      } else {
+        stats[wordKey].wrong += 1;
+        stats[wordKey].lastWrong = true;
+      }
+      stats[wordKey].updatedAt = Date.now();
+      saveStats(stats);
+    }
+
+    function getWordStat(wordKey) {
+      const stats = loadStats();
+      return stats[wordKey] || { correct: 0, wrong: 0, lastWrong: false };
+    }
+
+    // Kiểm tra một từ có đang ở trạng thái "Cần ôn lại" hay không
+    function needsReview(wordKey) {
+      const st = getWordStat(wordKey);
+      if (st.wrong === 0) return false;
+      const total = st.correct + st.wrong;
+      const acc = total > 0 ? st.correct / total : 1;
+      return st.lastWrong || acc < 0.7;
+    }
+
+    function getWeakWordsList() {
+      const stats = loadStats();
+      return ALL_VOCAB
+        .map(v => {
+          const st = stats[v.key] || { correct: 0, wrong: 0, lastWrong: false };
+          const total = st.correct + st.wrong;
+          const acc = total > 0 ? Math.round((st.correct / total) * 100) : 0;
+          return { ...v, ...st, total, acc };
+        })
+        .filter(item => item.wrong > 0)
+        .sort((a, b) => {
+          if (b.wrong !== a.wrong) return b.wrong - a.wrong;
+          return a.acc - b.acc;
+        });
+    }
+
+    function updateMistakeBadge() {
+      const weak = getWeakWordsList().filter(w => needsReview(w.key));
+      const badge = document.getElementById('mistakeBadgeCount');
+      if (!badge) return;
+      if (weak.length > 0) {
+        badge.textContent = weak.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let currentMode = 'flashcards'; // 'flashcards' | 'test' | 'analytics'
+    let currentUnitIndex = 0;
+    let cardIndex = 0;
+    let isFlipped = false;
+    let voiceAccent = 'en-US';
+
+    // Test config & runtime state
+    let testPhase = 'setup'; // 'setup' | 'running' | 'result'
+    let testConfig = {
+      scope: 'all', // 'all' | 'weak' | unitId (number string)
+      count: 10,
+      type: 'mixed' // 'mixed' | 'mcq' | 'fill'
+    };
+    let testQuestions = [];
+    let testCurrent = 0;
+    let testScore = 0;
+    let testAnswered = false;
+    let testSessionWrong = [];
+    let revealedHintCount = 0;
+
+    // =========================================================================
+    // WEB SPEECH API
+    // =========================================================================
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast("Trình duyệt chưa hỗ trợ phát âm.");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = voiceAccent;
+      utterance.rate = 0.85;
+      utterance.pitch = 1.05;
+      const voices = window.speechSynthesis.getVoices();
+      const matched = voices.find(v => v.lang.startsWith(voiceAccent));
+      if (matched) utterance.voice = matched;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function toggleVoiceAccent() {
+      voiceAccent = voiceAccent === 'en-US' ? 'en-GB' : 'en-US';
+      document.getElementById('voiceLabel').textContent = `Giọng: ${voiceAccent}`;
+      showToast(`Đã chuyển sang giọng ${voiceAccent === 'en-US' ? 'Anh - Mỹ' : 'Anh - Anh'}`);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    // =========================================================================
+    // NAVIGATION
+    // =========================================================================
+    function renderUnitPills() {
+      const container = document.getElementById('unitPills');
+      container.innerHTML = UNITS_DATA.map((unit, idx) => {
+        const active = idx === currentUnitIndex;
+        const weakInUnit = unit.vocab.some(v => needsReview(v.en.toLowerCase()));
+        return `
+          <button onclick="selectUnit(${idx})"
+            class="btn-bouncy shrink-0 px-3.5 py-2 rounded-2xl text-sm font-bold flex items-center gap-1.5 border-2 transition-all relative ${
+              active
+                ? `bg-gradient-to-r ${unit.color} text-white border-white shadow-md scale-105`
+                : 'bg-white text-slate-700 border-slate-200 hover:border-sky-300'
+            }">
+            <span>${unit.emoji}</span>
+            <span>${unit.short}</span>
+            ${weakInUnit ? `<span class="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white inline-block" title="Có từ cần ôn lại"></span>` : ''}
+          </button>
+        `;
+      }).join('');
+      document.getElementById('currentUnitBadge').textContent = UNITS_DATA[currentUnitIndex].title;
+    }
+
+    function selectUnit(idx) {
+      currentUnitIndex = idx;
+      cardIndex = 0;
+      isFlipped = false;
+      renderUnitPills();
+      renderCurrentMode();
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const tabs = ['flashcards', 'test', 'analytics'];
+      tabs.forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (t === mode) {
+          el.className = "mode-tab btn-bouncy rounded-2xl p-3 sm:p-3.5 font-extrabold text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-md border-2 bg-amber-400 text-slate-900 border-amber-500 scale-[1.02] relative";
+        } else {
+          el.className = "mode-tab btn-bouncy rounded-2xl p-3 sm:p-3.5 font-bold text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 shadow-sm border-2 bg-white text-slate-600 border-slate-200 hover:bg-sky-50 hover:border-sky-300 relative";
+        }
+      });
+
+      document.getElementById('unitSelectorSection').style.display = mode === 'flashcards' ? 'block' : 'none';
+      if (mode === 'flashcards') renderUnitPills();
+      renderCurrentMode();
+    }
+
+    function renderCurrentMode() {
+      const container = document.getElementById('appContent');
+      container.classList.remove('animate-pop');
+      void container.offsetWidth;
+      container.classList.add('animate-pop');
+
+      if (currentMode === 'flashcards') renderFlashcards(container);
+      else if (currentMode === 'test') renderTest(container);
+      else if (currentMode === 'analytics') renderAnalytics(container);
+    }
+
+    // =========================================================================
+    // TAB 1: TỪ VỰNG (FLASHCARDS)
+    // =========================================================================
+    function renderFlashcards(container) {
+      const unit = UNITS_DATA[currentUnitIndex];
+      const item = unit.vocab[cardIndex];
+      const wordKey = item.en.toLowerCase();
+      const isWeak = needsReview(wordKey);
+      const st = getWordStat(wordKey);
+      const progress = Math.round(((cardIndex + 1) / unit.vocab.length) * 100);
+
+      container.innerHTML = `
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-sky-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">${unit.emoji} ${unit.title}</h2>
+              <p class="text-sm text-slate-500 font-semibold">Bấm vào thẻ để lật xem nghĩa tiếng Việt nhé!</p>
+            </div>
+            <div class="flex items-center gap-2">
+              ${isWeak ? `<span class="bg-rose-100 text-rose-700 border border-rose-300 font-extrabold px-3 py-1 rounded-2xl text-xs animate-pulse">⚠️ Cần ôn lại (${st.wrong} sai)</span>` : ''}
+              <span class="bg-sky-100 text-sky-800 font-extrabold px-3.5 py-1.5 rounded-2xl text-sm">
+                Thẻ ${cardIndex + 1} / ${unit.vocab.length}
+              </span>
+            </div>
+          </div>
+
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-6">
+            <div class="h-full bg-gradient-to-r ${unit.color} transition-all duration-300 rounded-full" style="width: ${progress}%"></div>
+          </div>
+
+          <!-- 3D Card -->
+          <div class="perspective max-w-md mx-auto h-64 sm:h-72 mb-6">
+            <div id="flashcardInner" onclick="flipCard()" class="flashcard-inner ${isFlipped ? 'is-flipped' : ''}">
+              <div class="flashcard-face bg-gradient-to-br ${unit.color} text-white border-4 border-white relative">
+                ${isWeak ? `<div class="absolute top-4 right-4 bg-rose-500 text-white text-xs font-extrabold px-3 py-1 rounded-full shadow border-2 border-white">⚠️ Cần ôn lại</div>` : ''}
+                <div class="text-5xl sm:text-6xl mb-3 drop-shadow">${item.emoji}</div>
+                <div class="text-3xl sm:text-4xl font-extrabold text-center tracking-wide drop-shadow-sm">
+                  ${item.en}
+                </div>
+                <button onclick="event.stopPropagation(); speakText('${(item.speak || item.en).replace(/'/g, "\\'")}')"
+                  class="btn-bouncy mt-5 bg-white text-slate-800 px-5 py-2 rounded-full font-extrabold text-sm sm:text-base flex items-center gap-2 shadow-lg hover:bg-yellow-50">
+                  <span class="text-xl">🔊</span>
+                  <span>Nghe phát âm</span>
+                </button>
+              </div>
+              <div class="flashcard-face flashcard-back bg-gradient-to-br from-amber-50 to-orange-100 text-slate-800 border-4 border-amber-300">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-600 mb-2">Nghĩa tiếng Việt</span>
+                <div class="text-3xl sm:text-4xl font-extrabold text-center text-slate-800">
+                  ${item.vi}
+                </div>
+                <div class="mt-4 text-sm font-bold text-slate-500">(${item.en})</div>
+                ${(st.correct + st.wrong > 0) ? `
+                  <div class="mt-3 text-xs font-extrabold bg-white/80 px-3 py-1 rounded-full text-slate-600">
+                    ✅ Đúng: ${st.correct} • ❌ Sai: ${st.wrong}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center gap-3 sm:gap-4">
+            <button onclick="prevCard()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base flex items-center gap-2">
+              ⬅️ Quay lại
+            </button>
+            <button onclick="flipCard()" class="btn-bouncy bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base shadow">
+              🔄 Lật thẻ
+            </button>
+            <button onclick="nextCard()" class="btn-bouncy bg-sky-500 hover:bg-sky-600 text-white font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base shadow flex items-center gap-2">
+              Tiếp theo ➡️
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function flipCard() {
+      isFlipped = !isFlipped;
+      const el = document.getElementById('flashcardInner');
+      if (el) el.classList.toggle('is-flipped', isFlipped);
+    }
+
+    function nextCard() {
+      const len = UNITS_DATA[currentUnitIndex].vocab.length;
+      cardIndex = (cardIndex + 1) % len;
+      isFlipped = false;
+      renderFlashcards(document.getElementById('appContent'));
+    }
+
+    function prevCard() {
+      const len = UNITS_DATA[currentUnitIndex].vocab.length;
+      cardIndex = (cardIndex - 1 + len) % len;
+      isFlipped = false;
+      renderFlashcards(document.getElementById('appContent'));
+    }
+
+    // =========================================================================
+    // TAB 2: BÀI TEST TỔNG HỢP (TRẮC NGHIỆM & ĐIỀN TỪ + WEIGHTED SELECTION)
+    // =========================================================================
+    function shuffleArray(arr) {
+      return [...arr].sort(() => Math.random() - 0.5);
+    }
+
+    // Thuật toán chọn câu hỏi có trọng số (Ưu tiên từ sai gấp 2–3 lần)
+    function pickWeightedWords(pool, count) {
+      const stats = loadStats();
+      const available = [...pool];
+      const selected = [];
+
+      while (selected.length < count && available.length > 0) {
+        let totalWeight = 0;
+        const weights = available.map(item => {
+          const st = stats[item.key];
+          let w = 1;
+          if (st && st.wrong > 0) {
+            const total = st.correct + st.wrong;
+            const acc = st.correct / total;
+            if (st.lastWrong) w = 3.5;       // Sai ngay lần gần nhất -> ưu tiên cao nhất
+            else if (acc < 0.7) w = 2.5;     // Tỷ lệ đúng thấp -> ưu tiên x2.5
+            else w = 1.6;                    // Đã từng sai -> ưu tiên nhẹ
+          }
+          totalWeight += w;
+          return w;
+        });
+
+        let rand = Math.random() * totalWeight;
+        let pickIdx = 0;
+        for (let i = 0; i < weights.length; i++) {
+          rand -= weights[i];
+          if (rand <= 0) {
+            pickIdx = i;
+            break;
+          }
+        }
+        selected.push(available[pickIdx]);
+        available.splice(pickIdx, 1);
+      }
+      return selected;
+    }
+
+    function buildTestQuestions() {
+      let pool = [];
+      if (testConfig.scope === 'all') {
+        pool = [...ALL_VOCAB];
+      } else if (testConfig.scope === 'weak') {
+        const weak = getWeakWordsList();
+        pool = weak.length > 0 ? weak : [...ALL_VOCAB];
+      } else {
+        const unitId = Number(testConfig.scope);
+        const unit = UNITS_DATA.find(u => u.id === unitId);
+        pool = unit ? unit.vocab.map(v => ({ ...v, key: v.en.toLowerCase(), unitId: unit.id, unitShort: unit.short })) : [...ALL_VOCAB];
+      }
+
+      const desiredCount = Math.min(testConfig.count, pool.length);
+      const chosenWords = pickWeightedWords(pool, desiredCount);
+
+      return chosenWords.map(item => {
+        let qType = testConfig.type;
+        if (qType === 'mixed') {
+          qType = Math.random() < 0.55 ? 'mcq' : 'fill';
+        }
+
+        if (qType === 'mcq') {
+          const askEnToVi = Math.random() > 0.5;
+          const distractors = shuffleArray(ALL_VOCAB.filter(v => v.key !== item.key && v.vi !== item.vi)).slice(0, 3);
+          return {
+            mode: 'mcq',
+            direction: askEnToVi ? 'en-to-vi' : 'vi-to-en',
+            item,
+            speakWord: item.speak || item.en,
+            options: shuffleArray([item, ...distractors])
+          };
+        } else {
+          return {
+            mode: 'fill',
+            item,
+            speakWord: item.speak || item.en
+          };
+        }
+      });
+    }
+
+    function startTest(customScope) {
+      if (customScope) testConfig.scope = customScope;
+      if (testConfig.scope === 'weak' && getWeakWordsList().length === 0) {
+        showToast("Chưa có từ sai nào! Hãy làm bài test tổng hợp trước nhé 🌟");
+        testConfig.scope = 'all';
+      }
+      testQuestions = buildTestQuestions();
+      testCurrent = 0;
+      testScore = 0;
+      testAnswered = false;
+      testSessionWrong = [];
+      revealedHintCount = 0;
+      testPhase = 'running';
+      renderCurrentMode();
+    }
+
+    function renderTest(container) {
+      if (testPhase === 'setup') renderTestSetup(container);
+      else if (testPhase === 'running') renderTestRunning(container);
+      else renderTestResult(container);
+    }
+
+    function renderTestSetup(container) {
+      const weakCount = getWeakWordsList().length;
+      const unitOptions = UNITS_DATA.map(u => `
+        <option value="${u.id}" ${String(testConfig.scope) === String(u.id) ? 'selected' : ''}>${u.emoji} ${u.title}</option>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-8 shadow-md border border-sky-100 space-y-6">
+          <div class="text-center">
+            <div class="text-5xl mb-2">📝</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800">Cài đặt Bài Test Tổng Hợp</h2>
+            <p class="text-sm sm:text-base text-slate-500 font-semibold mt-1">
+              Hệ thống tự động ưu tiên phân bổ lại các từ em hay làm sai để nhớ lâu hơn!
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Scope -->
+            <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-4 space-y-2.5">
+              <label class="text-xs font-extrabold uppercase tracking-wider text-sky-700">1. Phạm vi ôn tập</label>
+              <select id="cfgScope" onchange="testConfig.scope = this.value" class="w-full p-2.5 rounded-xl border-2 border-sky-200 font-bold text-slate-700 bg-white focus:outline-none focus:border-sky-500">
+                <option value="all" ${testConfig.scope === 'all' ? 'selected' : ''}>🌟 Tất cả Unit 0–10</option>
+                <option value="weak" ${testConfig.scope === 'weak' ? 'selected' : ''}>⚠️ Chỉ từ hay sai (${weakCount} từ)</option>
+                ${unitOptions}
+              </select>
+            </div>
+
+            <!-- Question Count -->
+            <div class="bg-amber-50 border-2 border-amber-100 rounded-2xl p-4 space-y-2.5">
+              <label class="text-xs font-extrabold uppercase tracking-wider text-amber-700">2. Số lượng câu hỏi</label>
+              <div class="grid grid-cols-3 gap-2">
+                ${[10, 15, 20].map(n => `
+                  <button onclick="testConfig.count = ${n}; renderCurrentMode()"
+                    class="btn-bouncy py-2 rounded-xl font-extrabold text-sm border-2 ${testConfig.count === n ? 'bg-amber-400 text-slate-900 border-amber-500 shadow' : 'bg-white text-slate-600 border-amber-200'}">
+                    ${n} câu
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Question Mode -->
+            <div class="bg-emerald-50 border-2 border-emerald-100 rounded-2xl p-4 space-y-2.5">
+              <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">3. Dạng bài tập</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${[
+                  { id: 'mixed', label: 'Kết hợp' },
+                  { id: 'mcq', label: 'Trắc nghiệm' },
+                  { id: 'fill', label: 'Điền từ' }
+                ].map(m => `
+                  <button onclick="testConfig.type = '${m.id}'; renderCurrentMode()"
+                    class="btn-bouncy py-2 px-1 rounded-xl font-extrabold text-xs sm:text-sm border-2 ${testConfig.type === m.id ? 'bg-emerald-500 text-white border-emerald-600 shadow' : 'bg-white text-slate-600 border-emerald-200'}">
+                    ${m.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="text-center pt-2">
+            <button onclick="startTest()" class="btn-bouncy bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 text-white font-extrabold text-lg px-10 py-3.5 rounded-2xl shadow-lg">
+              🚀 Bắt đầu làm bài ngay!
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function generateBlankPattern(word, revealCount = 0) {
+      let revealed = 0;
+      return word.split('').map(ch => {
+        if (ch === ' ') return '&nbsp;&nbsp;';
+        if (revealed < revealCount) {
+          revealed++;
+          return `<span class="text-sky-600 border-b-2 border-sky-400 px-1 font-extrabold">${ch}</span>`;
+        }
+        return `<span class="border-b-2 border-slate-400 px-1.5 text-transparent select-none">_</span>`;
+      }).join(' ');
+    }
+
+    function renderTestRunning(container) {
+      const q = testQuestions[testCurrent];
+      const progress = Math.round(((testCurrent + 1) / testQuestions.length) * 100);
+      const isWeak = needsReview(q.item.key);
+
+      let bodyHtml = '';
+      if (q.mode === 'mcq') {
+        const promptTitle = q.direction === 'en-to-vi'
+          ? 'Chọn nghĩa tiếng Việt đúng:'
+          : 'Chọn từ tiếng Anh đúng:';
+        const promptText = q.direction === 'en-to-vi' ? q.item.en : q.item.vi;
+
+        bodyHtml = `
+          <div class="text-center mb-6">
+            <p class="text-sm sm:text-base font-bold text-slate-500 mb-3">${promptTitle}</p>
+            <div class="inline-flex items-center gap-3 bg-gradient-to-r from-sky-50 to-indigo-50 border-2 border-sky-200 px-6 py-4 rounded-3xl">
+              <span class="text-3xl">${q.item.emoji}</span>
+              <span class="text-2xl sm:text-3xl font-extrabold text-slate-800">${escapeHtml(promptText)}</span>
+              ${q.direction === 'en-to-vi' ? `<button onclick="speakText('${q.speakWord.replace(/'/g, "\\'")}')" class="btn-bouncy bg-white p-2 rounded-full shadow text-xl" title="Nghe phát âm">🔊</button>` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+            ${q.options.map((opt, idx) => {
+              const label = q.direction === 'en-to-vi' ? opt.vi : opt.en;
+              return `
+                <button onclick="submitMcq(${idx})" id="mcq-opt-${idx}"
+                  class="btn-bouncy w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-sky-50 hover:border-sky-300 font-bold text-base sm:text-lg text-slate-700 flex items-center gap-3 shadow-sm transition-all">
+                  <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-extrabold text-sm">${String.fromCharCode(65 + idx)}</span>
+                  <span>${escapeHtml(label)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        // Fill-in-the-blank (Spelling)
+        bodyHtml = `
+          <div class="text-center mb-6">
+            <p class="text-sm sm:text-base font-bold text-slate-500 mb-3">Nghe và gõ từ tiếng Anh đúng cho nghĩa sau:</p>
+            <div class="inline-flex items-center gap-3 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 px-6 py-4 rounded-3xl mb-4">
+              <span class="text-4xl">${q.item.emoji}</span>
+              <span class="text-2xl sm:text-3xl font-extrabold text-slate-800">${escapeHtml(q.item.vi)}</span>
+              <button onclick="speakText('${q.speakWord.replace(/'/g, "\\'")}')" class="btn-bouncy bg-white p-2 rounded-full shadow text-xl" title="Nghe phát âm">🔊</button>
+            </div>
+            <div id="blankPattern" class="text-xl sm:text-2xl tracking-widest font-mono mb-4 min-h-[2.2rem]">
+              ${generateBlankPattern(q.item.en, revealedHintCount)}
+            </div>
+            <div class="max-w-sm mx-auto flex flex-col gap-3">
+              <input id="fillInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                placeholder="Gõ từ tiếng Anh vào đây..."
+                onkeydown="if(event.key==='Enter') submitFill()"
+                class="w-full text-center text-xl font-extrabold p-3.5 rounded-2xl border-2 border-sky-300 bg-white focus:outline-none focus:border-sky-500 shadow-inner" />
+              <div class="flex justify-center gap-2">
+                <button onclick="revealHintLetter()" id="hintBtn" class="btn-bouncy bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-4 py-2 rounded-xl text-sm border border-amber-300">
+                  💡 Gợi ý chữ cái
+                </button>
+                <button onclick="submitFill()" id="checkFillBtn" class="btn-bouncy bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold px-6 py-2 rounded-xl text-sm shadow">
+                  ✔️ Kiểm tra
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-sky-100">
+          <!-- Top Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <button onclick="testPhase='setup'; renderCurrentMode()" class="btn-bouncy text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-xl">← Thoát</button>
+              <span class="text-xs font-extrabold uppercase bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-xl">${q.mode === 'mcq' ? 'Trắc nghiệm' : 'Điền từ'}</span>
+              ${isWeak ? `<span class="text-xs font-extrabold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-xl">⚠️ Ưu tiên ôn lại</span>` : ''}
+            </div>
+            <div class="text-sm font-extrabold text-amber-700 bg-amber-50 px-3 py-1 rounded-xl border border-amber-200">
+              Câu ${testCurrent + 1}/${testQuestions.length} • Điểm: ${testScore}
+            </div>
+          </div>
+
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-6">
+            <div class="h-full bg-gradient-to-r from-sky-400 to-indigo-500 transition-all duration-300 rounded-full" style="width: ${progress}%"></div>
+          </div>
+
+          ${bodyHtml}
+
+          <div id="testFeedback" class="hidden text-center p-3.5 rounded-2xl font-extrabold text-base mb-4"></div>
+
+          <div class="text-center">
+            <button id="testNextBtn" onclick="nextTestQuestion()" class="hidden btn-bouncy bg-sky-500 hover:bg-sky-600 text-white font-extrabold px-8 py-3 rounded-2xl text-base shadow-lg">
+              ${testCurrent + 1 < testQuestions.length ? 'Câu tiếp theo ➡️' : 'Xem kết quả 🏆'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      if (q.mode === 'fill') {
+        const inp = document.getElementById('fillInput');
+        if (inp) setTimeout(() => inp.focus(), 100);
+      }
+    }
+
+    function revealHintLetter() {
+      if (testAnswered) return;
+      const q = testQuestions[testCurrent];
+      const letterCount = q.item.en.replace(/\s+/g, '').length;
+      if (revealedHintCount < letterCount - 1) {
+        revealedHintCount++;
+        const pat = document.getElementById('blankPattern');
+        if (pat) pat.innerHTML = generateBlankPattern(q.item.en, revealedHintCount);
+      } else {
+        showToast("Đã mở hết gợi ý rồi, em tự đoán chữ cuối nhé! 💪");
+      }
+    }
+
+    function submitMcq(idx) {
+      if (testAnswered) return;
+      testAnswered = true;
+      const q = testQuestions[testCurrent];
+      const chosen = q.options[idx];
+      const isCorrect = chosen.key === q.item.key;
+      recordAnswer(q.item.key, isCorrect);
+
+      const feedback = document.getElementById('testFeedback');
+      if (isCorrect) {
+        testScore++;
+        feedback.textContent = `🎉 Chính xác! "${q.item.en}" nghĩa là "${q.item.vi}".`;
+        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-emerald-100 text-emerald-800 animate-pop";
+      } else {
+        testSessionWrong.push(q.item);
+        feedback.textContent = `❌ Chưa đúng rồi! "${q.item.en}" nghĩa là "${q.item.vi}".`;
+        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-rose-100 text-rose-800 animate-pop";
+      }
+
+      q.options.forEach((opt, i) => {
+        const btn = document.getElementById(`mcq-opt-${i}`);
+        btn.disabled = true;
+        if (opt.key === q.item.key) {
+          btn.className = "w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-100 font-extrabold text-base sm:text-lg text-emerald-900 flex items-center gap-3 shadow-sm";
+        } else if (i === idx && !isCorrect) {
+          btn.className = "w-full text-left p-4 rounded-2xl border-2 border-rose-400 bg-rose-100 font-bold text-base sm:text-lg text-rose-900 flex items-center gap-3";
+        }
+      });
+
+      speakText(q.speakWord);
+      document.getElementById('testNextBtn').classList.remove('hidden');
+    }
+
+    function submitFill() {
+      if (testAnswered) return;
+      const inp = document.getElementById('fillInput');
+      const raw = (inp?.value || '').trim();
+      if (!raw) {
+        showToast("Em hãy gõ từ tiếng Anh trước khi kiểm tra nhé!");
+        return;
+      }
+
+      testAnswered = true;
+      const q = testQuestions[testCurrent];
+      const normalizedUser = raw.toLowerCase().replace(/\s+/g, ' ');
+      const normalizedTarget = q.item.en.toLowerCase().replace(/\s+/g, ' ');
+      const isCorrect = normalizedUser === normalizedTarget;
+      recordAnswer(q.item.key, isCorrect);
+
+      inp.disabled = true;
+      const hintBtn = document.getElementById('hintBtn');
+      const checkBtn = document.getElementById('checkFillBtn');
+      if (hintBtn) hintBtn.disabled = true;
+      if (checkBtn) checkBtn.disabled = true;
+
+      const feedback = document.getElementById('testFeedback');
+      if (isCorrect) {
+        testScore++;
+        inp.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+        feedback.textContent = `🎉 Tuyệt vời! Đáp án chính xác: "${q.item.en}" (${q.item.vi}).`;
+        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-emerald-100 text-emerald-800 animate-pop";
+      } else {
+        testSessionWrong.push(q.item);
+        inp.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-800');
+        feedback.textContent = `❌ Chưa đúng! Em gõ "${raw}". Đáp án đúng là: "${q.item.en}".`;
+        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-rose-100 text-rose-800 animate-pop";
+      }
+
+      const pat = document.getElementById('blankPattern');
+      if (pat) pat.innerHTML = `<span class="text-emerald-700 font-extrabold">${escapeHtml(q.item.en)}</span>`;
+      speakText(q.speakWord);
+      document.getElementById('testNextBtn').classList.remove('hidden');
+    }
+
+    function nextTestQuestion() {
+      testCurrent++;
+      testAnswered = false;
+      revealedHintCount = 0;
+      if (testCurrent >= testQuestions.length) {
+        testPhase = 'result';
+      }
+      renderCurrentMode();
+    }
+
+    function renderTestResult(container) {
+      const percent = Math.round((testScore / testQuestions.length) * 100);
+      const cheer = percent === 100
+        ? "Xuất sắc 10/10! Em thật giỏi quá đi! 🏆"
+        : percent >= 70
+          ? "Làm tốt lắm! Cố gắng thêm chút nữa nhé! 🎉"
+          : "Không sao đâu, ôn lại các từ sai bên dưới là nhớ ngay! 💪";
+
+      const wrongListHtml = testSessionWrong.length > 0 ? `
+        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 text-left max-w-lg mx-auto mb-6">
+          <h3 class="text-sm font-extrabold text-rose-700 uppercase tracking-wider mb-2.5">
+            ⚠️ Các từ làm sai trong bài này (${testSessionWrong.length} từ):
+          </h3>
+          <div class="space-y-2">
+            ${testSessionWrong.map(w => `
+              <div class="flex items-center justify-between bg-white px-3.5 py-2 rounded-xl border border-rose-100">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl">${w.emoji}</span>
+                  <div>
+                    <span class="font-extrabold text-slate-800">${escapeHtml(w.en)}</span>
+                    <span class="text-sm text-slate-500 font-semibold"> — ${escapeHtml(w.vi)}</span>
+                  </div>
+                </div>
+                <button onclick="speakText('${(w.speak || w.en).replace(/'/g, "\\'")}')" class="btn-bouncy bg-sky-100 px-2.5 py-1 rounded-lg text-sm">🔊</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : `<p class="text-emerald-700 font-extrabold mb-6">✨ Em không làm sai từ nào trong bài này cả!</p>`;
+
+      container.innerHTML = `
+        <div class="bg-white/95 rounded-3xl p-6 sm:p-8 shadow-md border border-sky-100 text-center">
+          <div class="text-6xl mb-2">${percent >= 70 ? '🥳' : '🌈'}</div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 mb-1">Hoàn thành bài Test!</h2>
+          <p class="text-base sm:text-lg font-bold text-sky-600 mb-4">${cheer}</p>
+          <div class="inline-block bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-900 font-extrabold text-3xl px-8 py-3.5 rounded-3xl shadow-md mb-6">
+            ${testScore} / ${testQuestions.length} (${percent}%)
+          </div>
+          ${wrongListHtml}
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="testPhase='setup'; renderCurrentMode()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold px-6 py-3 rounded-2xl">
+              ⚙️ Cài đặt bài khác
+            </button>
+            ${testSessionWrong.length > 0 ? `
+              <button onclick="startTest('weak')" class="btn-bouncy bg-rose-500 hover:bg-rose-600 text-white font-extrabold px-6 py-3 rounded-2xl shadow-lg">
+                🔥 Ôn ngay các từ sai
+              </button>
+            ` : ''}
+            <button onclick="startTest()" class="btn-bouncy bg-sky-500 hover:bg-sky-600 text-white font-extrabold px-6 py-3 rounded-2xl shadow-lg">
+              🔄 Làm bài mới
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // TAB 3: PHÂN TÍCH LỖI SAI & ÔN TẬP THÔNG MINH
+    // =========================================================================
+    function renderAnalytics(container) {
+      const stats = loadStats();
+      const allKeys = Object.keys(stats);
+      const totalAttempts = allKeys.reduce((sum, k) => sum + (stats[k].correct || 0) + (stats[k].wrong || 0), 0);
+      const totalCorrect = allKeys.reduce((sum, k) => sum + (stats[k].correct || 0), 0);
+      const overallAcc = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+      const weakList = getWeakWordsList();
+
+      const listHtml = weakList.length > 0 ? weakList.map(item => {
+        const barColor = item.acc >= 70 ? 'bg-emerald-500' : item.acc >= 40 ? 'bg-amber-400' : 'bg-rose-500';
+        return `
+          <div class="bg-white rounded-2xl p-4 border-2 ${item.lastWrong ? 'border-rose-300' : 'border-slate-200'} shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-3xl border border-slate-100 shrink-0">
+                ${item.emoji}
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-lg font-extrabold text-slate-800">${escapeHtml(item.en)}</span>
+                  <span class="text-xs font-bold bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full">${item.unitShort}</span>
+                  ${item.lastWrong ? `<span class="text-xs font-extrabold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">⚠️ Sai gần đây</span>` : ''}
+                </div>
+                <div class="text-sm font-semibold text-slate-500">${escapeHtml(item.vi)}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3 sm:min-w-[230px]">
+              <div class="flex-1">
+                <div class="flex justify-between text-xs font-extrabold mb-1">
+                  <span class="text-rose-600">Sai: ${item.wrong}</span>
+                  <span class="text-emerald-600">Đúng: ${item.correct}</span>
+                  <span class="text-slate-600">${item.acc}%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all" style="width: ${item.acc}%"></div>
+                </div>
+              </div>
+              <button onclick="speakText('${(item.speak || item.en).replace(/'/g, "\\'")}')" class="btn-bouncy shrink-0 w-10 h-10 rounded-xl bg-sky-100 hover:bg-sky-200 text-lg flex items-center justify-center" title="Nghe phát âm">🔊</button>
+            </div>
+          </div>
+        `;
+      }).join('') : `
+        <div class="text-center py-10 bg-emerald-50 border-2 border-emerald-100 rounded-3xl">
+          <div class="text-5xl mb-2">🌟</div>
+          <h3 class="text-xl font-extrabold text-emerald-800 mb-1">Chưa có lỗi sai nào!</h3>
+          <p class="text-sm font-semibold text-emerald-700">
+            Hãy làm một vài bài Test Tổng Hợp để hệ thống phân tích và ghi nhớ những từ cần ôn tập nhé.
+          </p>
+        </div>
+      `;
+
+      container.innerHTML = `
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-sky-100 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">📊 Phân tích lỗi sai & Ôn tập thông minh</h2>
+              <p class="text-sm text-slate-500 font-semibold">Lịch sử được lưu tự động trên trình duyệt. Khi tạo bài test mới, từ sai sẽ tự động được ưu tiên xuất hiện nhiều hơn.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${weakList.length > 0 ? `
+                <button onclick="switchMode('test'); startTest('weak')" class="btn-bouncy bg-rose-500 hover:bg-rose-600 text-white font-extrabold px-4 py-2.5 rounded-2xl text-sm shadow-md">
+                  🔥 Ôn ngay các từ sai
+                </button>
+              ` : ''}
+              <button onclick="openConfirmModal()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-2xl text-sm">
+                🗑️ Xóa lịch sử lỗi
+              </button>
+            </div>
+          </div>
+
+          <!-- Summary Stats -->
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3.5 text-center">
+              <div class="text-2xl sm:text-3xl font-extrabold text-sky-600">${totalAttempts}</div>
+              <div class="text-xs font-bold text-slate-500 uppercase mt-0.5">Tổng lượt trả lời</div>
+            </div>
+            <div class="bg-emerald-50 border-2 border-emerald-100 rounded-2xl p-3.5 text-center">
+              <div class="text-2xl sm:text-3xl font-extrabold text-emerald-600">${overallAcc}%</div>
+              <div class="text-xs font-bold text-slate-500 uppercase mt-0.5">Độ chính xác</div>
+            </div>
+            <div class="bg-rose-50 border-2 border-rose-100 rounded-2xl p-3.5 text-center">
+              <div class="text-2xl sm:text-3xl font-extrabold text-rose-600">${weakList.length}</div>
+              <div class="text-xs font-bold text-slate-500 uppercase mt-0.5">Từ cần lưu ý</div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            ${weakList.length > 0 ? `<h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-500">Danh sách các từ cần lưu ý nhất (xếp theo số lần sai)</h3>` : ''}
+            ${listHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function openConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    function confirmClearHistory() {
+      localStorage.removeItem(STORAGE_KEY);
+      updateMistakeBadge();
+      closeConfirmModal();
+      showToast("Đã xóa toàn bộ lịch sử lỗi sai!");
+      renderCurrentMode();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateMistakeBadge();
+      renderUnitPills();
+      switchMode('flashcards');
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+    });
+  </script>
+</body>
+</html>
