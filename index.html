@@ -19,23 +19,26 @@
     h1, h2, h3, .font-title {
       font-family: 'Baloo 2', cursive;
     }
-    /* 3D Flashcard Flip Animation */
+    /* 3D Flashcard Flip Animation - Cố định 2 mặt chồng khít bằng inset: 0 */
     .perspective {
-      perspective: 1200px;
+      perspective: 1000px;
     }
     .flashcard-inner {
       position: relative;
       width: 100%;
       height: 100%;
-      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
       transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
       cursor: pointer;
     }
-    .flashcard-inner.is-flipped {
+    .flashcard-inner.flipped {
       transform: rotateY(180deg);
     }
-    .flashcard-face {
+    .flashcard-face,
+    .card-front,
+    .card-back {
       position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       -webkit-backface-visibility: hidden;
@@ -46,9 +49,10 @@
       align-items: center;
       justify-content: center;
       padding: 1.5rem;
+      box-sizing: border-box;
       box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.12), 0 6px 0 rgba(0,0,0,0.06);
     }
-    .flashcard-back {
+    .card-back {
       transform: rotateY(180deg);
     }
     .no-scrollbar::-webkit-scrollbar {
@@ -438,15 +442,18 @@
     let testConfig = {
       scope: 'all', // 'all' | 'weak' | unitId (number string)
       count: 10,
-      type: 'mixed' // 'mixed' | 'mcq' | 'fill'
+      type: 'mixed', // 'mixed' | 'mcq' | 'fill'
+      timeLimit: 0 // 0 = không giới hạn (đếm tăng), 180 / 300 / 600 giây (đếm ngược)
     };
     let testQuestions = [];
     let testCurrent = 0;
-    let testScore = 0;
-    let testAnswered = false;
-    let testSessionWrong = [];
-    let revealedHintCount = 0;
-
+    let testUserAnswers = []; // Lưu câu trả lời của từng câu: { mcqIndex?, fillText? }
+    let testTimerId = null;
+    let testElapsedSeconds = 0;
+    let testRemainingSeconds = 0;
+    let testTimeTakenSeconds = 0;
+    let testResultsSummary = null; // Lưu kết quả sau khi nộp bài
+    let revealedHintCounts = []; // Lưu số chữ cái gợi ý cho từng câu điền từ
     // =========================================================================
     // WEB SPEECH API
     // =========================================================================
@@ -516,6 +523,9 @@
     }
 
     function switchMode(mode) {
+      if (currentMode === 'test' && mode !== 'test' && testPhase === 'running') {
+        stopTestTimer();
+      }
       currentMode = mode;
       const tabs = ['flashcards', 'test', 'analytics'];
       tabs.forEach(t => {
@@ -574,9 +584,9 @@
           </div>
 
           <!-- 3D Card -->
-          <div class="perspective max-w-md mx-auto h-64 sm:h-72 mb-6">
-            <div id="flashcardInner" onclick="flipCard()" class="flashcard-inner ${isFlipped ? 'is-flipped' : ''}">
-              <div class="flashcard-face bg-gradient-to-br ${unit.color} text-white border-4 border-white relative">
+          <div class="perspective max-w-md mx-auto h-72 sm:h-80 mb-6">
+            <div id="flashcardInner" onclick="flipCard()" class="flashcard-inner ${isFlipped ? 'flipped' : ''}">
+              <div class="card-front bg-gradient-to-br ${unit.color} text-white border-4 border-white">
                 ${isWeak ? `<div class="absolute top-4 right-4 bg-rose-500 text-white text-xs font-extrabold px-3 py-1 rounded-full shadow border-2 border-white">⚠️ Cần ôn lại</div>` : ''}
                 <div class="text-5xl sm:text-6xl mb-3 drop-shadow">${item.emoji}</div>
                 <div class="text-3xl sm:text-4xl font-extrabold text-center tracking-wide drop-shadow-sm">
@@ -588,7 +598,7 @@
                   <span>Nghe phát âm</span>
                 </button>
               </div>
-              <div class="flashcard-face flashcard-back bg-gradient-to-br from-amber-50 to-orange-100 text-slate-800 border-4 border-amber-300">
+              <div class="card-back bg-gradient-to-br from-amber-50 to-orange-100 text-slate-800 border-4 border-amber-300">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-amber-600 mb-2">Nghĩa tiếng Việt</span>
                 <div class="text-3xl sm:text-4xl font-extrabold text-center text-slate-800">
                   ${item.vi}
@@ -621,7 +631,7 @@
     function flipCard() {
       isFlipped = !isFlipped;
       const el = document.getElementById('flashcardInner');
-      if (el) el.classList.toggle('is-flipped', isFlipped);
+      if (el) el.classList.toggle('flipped', isFlipped);
     }
 
     function nextCard() {
@@ -639,8 +649,63 @@
     }
 
     // =========================================================================
-    // TAB 2: BÀI TEST TỔNG HỢP (TRẮC NGHIỆM & ĐIỀN TỪ + WEIGHTED SELECTION)
+    // TAB 2: BÀI TEST TỔNG HỢP (THỜI GIAN + CHẤM ĐIỂM SAU KHI NỘP BÀI)
     // =========================================================================
+    function formatTime(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function stopTestTimer() {
+      if (testTimerId) {
+        clearInterval(testTimerId);
+        testTimerId = null;
+      }
+    }
+
+    function startTestTimer() {
+      stopTestTimer();
+      testElapsedSeconds = 0;
+      testRemainingSeconds = testConfig.timeLimit > 0 ? testConfig.timeLimit : 0;
+      updateTimerDisplay();
+
+      testTimerId = setInterval(() => {
+        if (testPhase !== 'running') {
+          stopTestTimer();
+          return;
+        }
+        testElapsedSeconds += 1;
+        if (testConfig.timeLimit > 0) {
+          testRemainingSeconds -= 1;
+          updateTimerDisplay();
+          if (testRemainingSeconds <= 0) {
+            stopTestTimer();
+            showToast("⏰ Đã hết giờ! Hệ thống tự động nộp bài.");
+            submitFullTest(true);
+          }
+        } else {
+          updateTimerDisplay();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const el = document.getElementById('testTimerBadge');
+      if (!el) return;
+      if (testConfig.timeLimit > 0) {
+        const isDanger = testRemainingSeconds <= 30;
+        el.innerHTML = `<span>⏱️</span> <span>${formatTime(testRemainingSeconds)}</span>`;
+        el.className = isDanger
+          ? "flex items-center gap-1.5 text-sm font-extrabold px-3 py-1.5 rounded-xl border-2 bg-rose-100 text-rose-700 border-rose-400 animate-pulse"
+          : "flex items-center gap-1.5 text-sm font-extrabold px-3 py-1.5 rounded-xl border-2 bg-amber-50 text-amber-800 border-amber-300";
+      } else {
+        el.innerHTML = `<span>⏱️</span> <span>${formatTime(testElapsedSeconds)}</span>`;
+        el.className = "flex items-center gap-1.5 text-sm font-extrabold px-3 py-1.5 rounded-xl border-2 bg-sky-50 text-sky-800 border-sky-200";
+      }
+    }
+
     function shuffleArray(arr) {
       return [...arr].sort(() => Math.random() - 0.5);
     }
@@ -732,11 +797,11 @@
       }
       testQuestions = buildTestQuestions();
       testCurrent = 0;
-      testScore = 0;
-      testAnswered = false;
-      testSessionWrong = [];
-      revealedHintCount = 0;
+      testUserAnswers = testQuestions.map(() => ({ mcqIndex: null, fillText: '' }));
+      revealedHintCounts = testQuestions.map(() => 0);
+      testResultsSummary = null;
       testPhase = 'running';
+      startTestTimer();
       renderCurrentMode();
     }
 
@@ -747,6 +812,7 @@
     }
 
     function renderTestSetup(container) {
+      stopTestTimer();
       const weakCount = getWeakWordsList().length;
       const unitOptions = UNITS_DATA.map(u => `
         <option value="${u.id}" ${String(testConfig.scope) === String(u.id) ? 'selected' : ''}>${u.emoji} ${u.title}</option>
@@ -758,11 +824,11 @@
             <div class="text-5xl mb-2">📝</div>
             <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800">Cài đặt Bài Test Tổng Hợp</h2>
             <p class="text-sm sm:text-base text-slate-500 font-semibold mt-1">
-              Hệ thống tự động ưu tiên phân bổ lại các từ em hay làm sai để nhớ lâu hơn!
+              Làm hết tất cả câu rồi bấm <b>Nộp bài</b> để xem điểm & phân tích chi tiết từng câu!
             </p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- Scope -->
             <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-4 space-y-2.5">
               <label class="text-xs font-extrabold uppercase tracking-wider text-sky-700">1. Phạm vi ôn tập</label>
@@ -802,6 +868,24 @@
                 `).join('')}
               </div>
             </div>
+
+            <!-- Time Limit -->
+            <div class="bg-violet-50 border-2 border-violet-100 rounded-2xl p-4 space-y-2.5">
+              <label class="text-xs font-extrabold uppercase tracking-wider text-violet-700">4. Giới hạn thời gian</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                ${[
+                  { val: 0, label: 'Tự do' },
+                  { val: 180, label: '3 phút' },
+                  { val: 300, label: '5 phút' },
+                  { val: 600, label: '10 phút' }
+                ].map(t => `
+                  <button onclick="testConfig.timeLimit = ${t.val}; renderCurrentMode()"
+                    class="btn-bouncy py-2 px-1 rounded-xl font-extrabold text-xs sm:text-sm border-2 ${testConfig.timeLimit === t.val ? 'bg-violet-500 text-white border-violet-600 shadow' : 'bg-white text-slate-600 border-violet-200'}">
+                    ${t.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
           </div>
 
           <div class="text-center pt-2">
@@ -811,6 +895,14 @@
           </div>
         </div>
       `;
+    }
+
+    function isQuestionAnswered(idx) {
+      const q = testQuestions[idx];
+      const ans = testUserAnswers[idx];
+      if (!q || !ans) return false;
+      if (q.mode === 'mcq') return ans.mcqIndex !== null && ans.mcqIndex !== undefined;
+      return (ans.fillText || '').trim().length > 0;
     }
 
     function generateBlankPattern(word, revealCount = 0) {
@@ -827,8 +919,25 @@
 
     function renderTestRunning(container) {
       const q = testQuestions[testCurrent];
-      const progress = Math.round(((testCurrent + 1) / testQuestions.length) * 100);
+      const ans = testUserAnswers[testCurrent];
+      const answeredCount = testQuestions.filter((_, i) => isQuestionAnswered(i)).length;
       const isWeak = needsReview(q.item.key);
+      const hintCount = revealedHintCounts[testCurrent] || 0;
+
+      const navDotsHtml = testQuestions.map((_, i) => {
+        const isCurrent = i === testCurrent;
+        const done = isQuestionAnswered(i);
+        let cls = 'bg-slate-100 text-slate-600 border-slate-200 hover:border-sky-300';
+        if (done) cls = 'bg-sky-100 text-sky-800 border-sky-400';
+        if (isCurrent) cls = 'bg-sky-500 text-white border-sky-600 ring-2 ring-sky-200 scale-110';
+        return `
+          <button onclick="jumpToTestQuestion(${i})"
+            class="btn-bouncy w-8 h-8 rounded-full text-xs font-extrabold border-2 transition-all shrink-0 ${cls}"
+            title="Câu ${i + 1}${done ? ' (Đã trả lời)' : ' (Chưa trả lời)'}">
+            ${i + 1}
+          </button>
+        `;
+      }).join('');
 
       let bodyHtml = '';
       if (q.mode === 'mcq') {
@@ -850,10 +959,17 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
             ${q.options.map((opt, idx) => {
               const label = q.direction === 'en-to-vi' ? opt.vi : opt.en;
+              const isSelected = ans.mcqIndex === idx;
+              const btnCls = isSelected
+                ? 'border-sky-500 bg-sky-100 text-sky-900 ring-2 ring-sky-200'
+                : 'border-slate-200 bg-white hover:bg-sky-50 hover:border-sky-300 text-slate-700';
+              const badgeCls = isSelected
+                ? 'bg-sky-500 text-white'
+                : 'bg-slate-100 text-slate-600';
               return `
-                <button onclick="submitMcq(${idx})" id="mcq-opt-${idx}"
-                  class="btn-bouncy w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-sky-50 hover:border-sky-300 font-bold text-base sm:text-lg text-slate-700 flex items-center gap-3 shadow-sm transition-all">
-                  <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-extrabold text-sm">${String.fromCharCode(65 + idx)}</span>
+                <button onclick="selectMcqOption(${idx})"
+                  class="btn-bouncy w-full text-left p-4 rounded-2xl border-2 font-bold text-base sm:text-lg flex items-center gap-3 shadow-sm transition-all ${btnCls}">
+                  <span class="w-8 h-8 rounded-xl flex items-center justify-center font-extrabold text-sm ${badgeCls}">${String.fromCharCode(65 + idx)}</span>
                   <span>${escapeHtml(label)}</span>
                 </button>
               `;
@@ -861,7 +977,6 @@
           </div>
         `;
       } else {
-        // Fill-in-the-blank (Spelling)
         bodyHtml = `
           <div class="text-center mb-6">
             <p class="text-sm sm:text-base font-bold text-slate-500 mb-3">Nghe và gõ từ tiếng Anh đúng cho nghĩa sau:</p>
@@ -871,19 +986,18 @@
               <button onclick="speakText('${q.speakWord.replace(/'/g, "\\'")}')" class="btn-bouncy bg-white p-2 rounded-full shadow text-xl" title="Nghe phát âm">🔊</button>
             </div>
             <div id="blankPattern" class="text-xl sm:text-2xl tracking-widest font-mono mb-4 min-h-[2.2rem]">
-              ${generateBlankPattern(q.item.en, revealedHintCount)}
+              ${generateBlankPattern(q.item.en, hintCount)}
             </div>
             <div class="max-w-sm mx-auto flex flex-col gap-3">
               <input id="fillInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                value="${escapeHtml(ans.fillText || '')}"
                 placeholder="Gõ từ tiếng Anh vào đây..."
-                onkeydown="if(event.key==='Enter') submitFill()"
+                oninput="updateFillAnswer(this.value)"
+                onkeydown="if(event.key==='Enter') { if (testCurrent + 1 < testQuestions.length) nextTestQuestion(); }"
                 class="w-full text-center text-xl font-extrabold p-3.5 rounded-2xl border-2 border-sky-300 bg-white focus:outline-none focus:border-sky-500 shadow-inner" />
               <div class="flex justify-center gap-2">
-                <button onclick="revealHintLetter()" id="hintBtn" class="btn-bouncy bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-4 py-2 rounded-xl text-sm border border-amber-300">
+                <button onclick="revealHintLetter()" class="btn-bouncy bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-4 py-2 rounded-xl text-sm border border-amber-300">
                   💡 Gợi ý chữ cái
-                </button>
-                <button onclick="submitFill()" id="checkFillBtn" class="btn-bouncy bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold px-6 py-2 rounded-xl text-sm shadow">
-                  ✔️ Kiểm tra
                 </button>
               </div>
             </div>
@@ -892,189 +1006,294 @@
       }
 
       container.innerHTML = `
-        <div class="bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-sky-100">
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-7 shadow-md border border-sky-100 space-y-5">
           <!-- Top Bar -->
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <button onclick="testPhase='setup'; renderCurrentMode()" class="btn-bouncy text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-xl">← Thoát</button>
+              <button onclick="stopTestTimer(); testPhase='setup'; renderCurrentMode()" class="btn-bouncy text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-xl">← Thoát</button>
               <span class="text-xs font-extrabold uppercase bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-xl">${q.mode === 'mcq' ? 'Trắc nghiệm' : 'Điền từ'}</span>
-              ${isWeak ? `<span class="text-xs font-extrabold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-xl">⚠️ Ưu tiên ôn lại</span>` : ''}
+              ${isWeak ? `<span class="text-xs font-extrabold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-xl">⚠️ Từ hay sai</span>` : ''}
             </div>
-            <div class="text-sm font-extrabold text-amber-700 bg-amber-50 px-3 py-1 rounded-xl border border-amber-200">
-              Câu ${testCurrent + 1}/${testQuestions.length} • Điểm: ${testScore}
+            <div class="flex items-center gap-2">
+              <div id="testTimerBadge" class="flex items-center gap-1.5 text-sm font-extrabold px-3 py-1.5 rounded-xl border-2 bg-sky-50 text-sky-800 border-sky-200">
+                <span>⏱️</span> <span>${formatTime(testConfig.timeLimit > 0 ? testRemainingSeconds : testElapsedSeconds)}</span>
+              </div>
+              <span class="text-xs sm:text-sm font-extrabold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">
+                Đã làm: <span id="answeredCountText" class="text-sky-600">${answeredCount}</span>/${testQuestions.length}
+              </span>
             </div>
           </div>
 
-          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-6">
-            <div class="h-full bg-gradient-to-r from-sky-400 to-indigo-500 transition-all duration-300 rounded-full" style="width: ${progress}%"></div>
+          <!-- Jump Navigation Dots -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-0.5">
+            ${navDotsHtml}
           </div>
 
           ${bodyHtml}
 
-          <div id="testFeedback" class="hidden text-center p-3.5 rounded-2xl font-extrabold text-base mb-4"></div>
+          <!-- Navigation & Submit Footer -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+            <button onclick="prevTestQuestion()" ${testCurrent === 0 ? 'disabled' : ''}
+              class="btn-bouncy px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base border-2 ${testCurrent === 0 ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'}">
+              ⬅️ Quay lại
+            </button>
 
-          <div class="text-center">
-            <button id="testNextBtn" onclick="nextTestQuestion()" class="hidden btn-bouncy bg-sky-500 hover:bg-sky-600 text-white font-extrabold px-8 py-3 rounded-2xl text-base shadow-lg">
-              ${testCurrent + 1 < testQuestions.length ? 'Câu tiếp theo ➡️' : 'Xem kết quả 🏆'}
+            <button onclick="submitFullTest(false)" class="btn-bouncy bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold px-6 py-2.5 rounded-2xl text-sm sm:text-base shadow-lg">
+              ✅ Nộp bài
+            </button>
+
+            <button onclick="nextTestQuestion()" ${testCurrent === testQuestions.length - 1 ? 'disabled' : ''}
+              class="btn-bouncy px-5 py-2.5 rounded-2xl font-extrabold text-sm sm:text-base ${testCurrent === testQuestions.length - 1 ? 'bg-slate-50 text-slate-300 cursor-not-allowed' : 'bg-sky-500 hover:bg-sky-600 text-white shadow'}">
+              Câu tiếp theo ➡️
             </button>
           </div>
         </div>
       `;
 
+      updateTimerDisplay();
       if (q.mode === 'fill') {
         const inp = document.getElementById('fillInput');
-        if (inp) setTimeout(() => inp.focus(), 100);
+        if (inp) setTimeout(() => inp.focus(), 60);
       }
     }
 
+    function selectMcqOption(idx) {
+      testUserAnswers[testCurrent].mcqIndex = idx;
+      renderTestRunning(document.getElementById('appContent'));
+    }
+
+    function updateFillAnswer(val) {
+      testUserAnswers[testCurrent].fillText = val;
+      const answeredCount = testQuestions.filter((_, i) => isQuestionAnswered(i)).length;
+      const countEl = document.getElementById('answeredCountText');
+      if (countEl) countEl.textContent = answeredCount;
+    }
+
     function revealHintLetter() {
-      if (testAnswered) return;
       const q = testQuestions[testCurrent];
       const letterCount = q.item.en.replace(/\s+/g, '').length;
-      if (revealedHintCount < letterCount - 1) {
-        revealedHintCount++;
+      if ((revealedHintCounts[testCurrent] || 0) < letterCount - 1) {
+        revealedHintCounts[testCurrent] = (revealedHintCounts[testCurrent] || 0) + 1;
         const pat = document.getElementById('blankPattern');
-        if (pat) pat.innerHTML = generateBlankPattern(q.item.en, revealedHintCount);
+        if (pat) pat.innerHTML = generateBlankPattern(q.item.en, revealedHintCounts[testCurrent]);
       } else {
         showToast("Đã mở hết gợi ý rồi, em tự đoán chữ cuối nhé! 💪");
       }
     }
 
-    function submitMcq(idx) {
-      if (testAnswered) return;
-      testAnswered = true;
-      const q = testQuestions[testCurrent];
-      const chosen = q.options[idx];
-      const isCorrect = chosen.key === q.item.key;
-      recordAnswer(q.item.key, isCorrect);
-
-      const feedback = document.getElementById('testFeedback');
-      if (isCorrect) {
-        testScore++;
-        feedback.textContent = `🎉 Chính xác! "${q.item.en}" nghĩa là "${q.item.vi}".`;
-        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-emerald-100 text-emerald-800 animate-pop";
-      } else {
-        testSessionWrong.push(q.item);
-        feedback.textContent = `❌ Chưa đúng rồi! "${q.item.en}" nghĩa là "${q.item.vi}".`;
-        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-rose-100 text-rose-800 animate-pop";
+    function jumpToTestQuestion(idx) {
+      if (idx >= 0 && idx < testQuestions.length) {
+        testCurrent = idx;
+        renderTestRunning(document.getElementById('appContent'));
       }
-
-      q.options.forEach((opt, i) => {
-        const btn = document.getElementById(`mcq-opt-${i}`);
-        btn.disabled = true;
-        if (opt.key === q.item.key) {
-          btn.className = "w-full text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-100 font-extrabold text-base sm:text-lg text-emerald-900 flex items-center gap-3 shadow-sm";
-        } else if (i === idx && !isCorrect) {
-          btn.className = "w-full text-left p-4 rounded-2xl border-2 border-rose-400 bg-rose-100 font-bold text-base sm:text-lg text-rose-900 flex items-center gap-3";
-        }
-      });
-
-      speakText(q.speakWord);
-      document.getElementById('testNextBtn').classList.remove('hidden');
     }
 
-    function submitFill() {
-      if (testAnswered) return;
-      const inp = document.getElementById('fillInput');
-      const raw = (inp?.value || '').trim();
-      if (!raw) {
-        showToast("Em hãy gõ từ tiếng Anh trước khi kiểm tra nhé!");
-        return;
+    function prevTestQuestion() {
+      if (testCurrent > 0) {
+        testCurrent--;
+        renderTestRunning(document.getElementById('appContent'));
       }
-
-      testAnswered = true;
-      const q = testQuestions[testCurrent];
-      const normalizedUser = raw.toLowerCase().replace(/\s+/g, ' ');
-      const normalizedTarget = q.item.en.toLowerCase().replace(/\s+/g, ' ');
-      const isCorrect = normalizedUser === normalizedTarget;
-      recordAnswer(q.item.key, isCorrect);
-
-      inp.disabled = true;
-      const hintBtn = document.getElementById('hintBtn');
-      const checkBtn = document.getElementById('checkFillBtn');
-      if (hintBtn) hintBtn.disabled = true;
-      if (checkBtn) checkBtn.disabled = true;
-
-      const feedback = document.getElementById('testFeedback');
-      if (isCorrect) {
-        testScore++;
-        inp.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
-        feedback.textContent = `🎉 Tuyệt vời! Đáp án chính xác: "${q.item.en}" (${q.item.vi}).`;
-        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-emerald-100 text-emerald-800 animate-pop";
-      } else {
-        testSessionWrong.push(q.item);
-        inp.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-800');
-        feedback.textContent = `❌ Chưa đúng! Em gõ "${raw}". Đáp án đúng là: "${q.item.en}".`;
-        feedback.className = "text-center p-3.5 rounded-2xl font-extrabold text-base mb-4 bg-rose-100 text-rose-800 animate-pop";
-      }
-
-      const pat = document.getElementById('blankPattern');
-      if (pat) pat.innerHTML = `<span class="text-emerald-700 font-extrabold">${escapeHtml(q.item.en)}</span>`;
-      speakText(q.speakWord);
-      document.getElementById('testNextBtn').classList.remove('hidden');
     }
 
     function nextTestQuestion() {
-      testCurrent++;
-      testAnswered = false;
-      revealedHintCount = 0;
-      if (testCurrent >= testQuestions.length) {
-        testPhase = 'result';
+      if (testCurrent < testQuestions.length - 1) {
+        testCurrent++;
+        renderTestRunning(document.getElementById('appContent'));
       }
+    }
+
+    function submitFullTest(isAuto = false) {
+      stopTestTimer();
+      testTimeTakenSeconds = testElapsedSeconds;
+
+      let correctCount = 0;
+      let wrongCount = 0;
+      let blankCount = 0;
+      const details = [];
+      const wrongItems = [];
+
+      testQuestions.forEach((q, i) => {
+        const ans = testUserAnswers[i] || { mcqIndex: null, fillText: '' };
+        let status = 'blank'; // 'correct' | 'wrong' | 'blank'
+        let userDisplay = '(Bỏ trống)';
+        let correctDisplay = q.mode === 'mcq'
+          ? (q.direction === 'en-to-vi' ? q.item.vi : q.item.en)
+          : q.item.en;
+
+        if (q.mode === 'mcq') {
+          if (ans.mcqIndex !== null && ans.mcqIndex !== undefined) {
+            const chosenOpt = q.options[ans.mcqIndex];
+            userDisplay = q.direction === 'en-to-vi' ? chosenOpt.vi : chosenOpt.en;
+            if (chosenOpt.key === q.item.key) {
+              status = 'correct';
+              correctCount++;
+              recordAnswer(q.item.key, true);
+            } else {
+              status = 'wrong';
+              wrongCount++;
+              wrongItems.push(q.item);
+              recordAnswer(q.item.key, false);
+            }
+          } else {
+            blankCount++;
+            wrongItems.push(q.item);
+            recordAnswer(q.item.key, false);
+          }
+        } else {
+          const raw = (ans.fillText || '').trim();
+          if (raw.length > 0) {
+            userDisplay = raw;
+            const normUser = raw.toLowerCase().replace(/\s+/g, ' ');
+            const normTarget = q.item.en.toLowerCase().replace(/\s+/g, ' ');
+            if (normUser === normTarget) {
+              status = 'correct';
+              correctCount++;
+              recordAnswer(q.item.key, true);
+            } else {
+              status = 'wrong';
+              wrongCount++;
+              wrongItems.push(q.item);
+              recordAnswer(q.item.key, false);
+            }
+          } else {
+            blankCount++;
+            wrongItems.push(q.item);
+            recordAnswer(q.item.key, false);
+          }
+        }
+
+        details.push({
+          index: i + 1,
+          question: q,
+          status,
+          userDisplay,
+          correctDisplay
+        });
+      });
+
+      testResultsSummary = {
+        total: testQuestions.length,
+        correctCount,
+        wrongCount,
+        blankCount,
+        percent: Math.round((correctCount / testQuestions.length) * 100),
+        timeTaken: testTimeTakenSeconds,
+        isAuto,
+        details,
+        wrongItems
+      };
+
+      testPhase = 'result';
       renderCurrentMode();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function renderTestResult(container) {
-      const percent = Math.round((testScore / testQuestions.length) * 100);
-      const cheer = percent === 100
-        ? "Xuất sắc 10/10! Em thật giỏi quá đi! 🏆"
-        : percent >= 70
-          ? "Làm tốt lắm! Cố gắng thêm chút nữa nhé! 🎉"
-          : "Không sao đâu, ôn lại các từ sai bên dưới là nhớ ngay! 💪";
+      const r = testResultsSummary;
+      if (!r) return;
 
-      const wrongListHtml = testSessionWrong.length > 0 ? `
-        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 text-left max-w-lg mx-auto mb-6">
-          <h3 class="text-sm font-extrabold text-rose-700 uppercase tracking-wider mb-2.5">
-            ⚠️ Các từ làm sai trong bài này (${testSessionWrong.length} từ):
-          </h3>
-          <div class="space-y-2">
-            ${testSessionWrong.map(w => `
-              <div class="flex items-center justify-between bg-white px-3.5 py-2 rounded-xl border border-rose-100">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">${w.emoji}</span>
-                  <div>
-                    <span class="font-extrabold text-slate-800">${escapeHtml(w.en)}</span>
-                    <span class="text-sm text-slate-500 font-semibold"> — ${escapeHtml(w.vi)}</span>
-                  </div>
-                </div>
-                <button onclick="speakText('${(w.speak || w.en).replace(/'/g, "\\'")}')" class="btn-bouncy bg-sky-100 px-2.5 py-1 rounded-lg text-sm">🔊</button>
+      const cheer = r.percent === 100
+        ? "Xuất sắc 10/10! Em thật giỏi quá đi! 🏆"
+        : r.percent >= 70
+          ? "Làm tốt lắm! Cố gắng thêm chút nữa nhé! 🎉"
+          : "Không sao đâu, xem lại các câu sai bên dưới là nhớ ngay! 💪";
+
+      const detailRowsHtml = r.details.map(d => {
+        const q = d.question;
+        const prompt = q.mode === 'mcq'
+          ? (q.direction === 'en-to-vi' ? `${q.item.emoji} ${q.item.en} → Nghĩa tiếng Việt?` : `${q.item.emoji} ${q.item.vi} → Tiếng Anh?`)
+          : `${q.item.emoji} ${q.item.vi} (Điền từ tiếng Anh)`;
+
+        const borderCls = d.status === 'correct'
+          ? 'border-emerald-200 bg-emerald-50/60'
+          : d.status === 'wrong'
+            ? 'border-rose-200 bg-rose-50/60'
+            : 'border-amber-200 bg-amber-50/60';
+
+        const badge = d.status === 'correct'
+          ? `<span class="text-xs font-extrabold bg-emerald-500 text-white px-2.5 py-0.5 rounded-full">✓ Đúng</span>`
+          : d.status === 'wrong'
+            ? `<span class="text-xs font-extrabold bg-rose-500 text-white px-2.5 py-0.5 rounded-full">✗ Sai</span>`
+            : `<span class="text-xs font-extrabold bg-amber-500 text-white px-2.5 py-0.5 rounded-full">! Bỏ trống</span>`;
+
+        return `
+          <div class="rounded-2xl p-4 border-2 ${borderCls} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center flex-wrap gap-2">
+                <span class="text-xs font-extrabold bg-white text-slate-700 px-2 py-0.5 rounded-lg border border-slate-200">Câu ${d.index}</span>
+                ${badge}
+                <span class="font-extrabold text-slate-800">${escapeHtml(prompt)}</span>
               </div>
-            `).join('')}
+              <div class="text-sm font-semibold flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                <span class="${d.status === 'correct' ? 'text-emerald-700' : 'text-rose-700'}">
+                  Em trả lời: <b>${escapeHtml(d.userDisplay)}</b>
+                </span>
+                ${d.status !== 'correct' ? `
+                  <span class="text-emerald-700">
+                    Đáp án đúng: <b>${escapeHtml(d.correctDisplay)}</b>
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+            <button onclick="speakText('${q.speakWord.replace(/'/g, "\\'")}')"
+              class="btn-bouncy shrink-0 bg-white hover:bg-sky-50 border border-sky-200 text-sky-700 font-bold px-3 py-1.5 rounded-xl text-sm flex items-center gap-1 self-start sm:self-center shadow-sm">
+              <span>🔊</span> <span>Nghe</span>
+            </button>
           </div>
-        </div>
-      ` : `<p class="text-emerald-700 font-extrabold mb-6">✨ Em không làm sai từ nào trong bài này cả!</p>`;
+        `;
+      }).join('');
 
       container.innerHTML = `
-        <div class="bg-white/95 rounded-3xl p-6 sm:p-8 shadow-md border border-sky-100 text-center">
-          <div class="text-6xl mb-2">${percent >= 70 ? '🥳' : '🌈'}</div>
-          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 mb-1">Hoàn thành bài Test!</h2>
-          <p class="text-base sm:text-lg font-bold text-sky-600 mb-4">${cheer}</p>
-          <div class="inline-block bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-900 font-extrabold text-3xl px-8 py-3.5 rounded-3xl shadow-md mb-6">
-            ${testScore} / ${testQuestions.length} (${percent}%)
+        <div class="bg-white/95 rounded-3xl p-5 sm:p-8 shadow-md border border-sky-100 space-y-6">
+          <div class="text-center">
+            <div class="text-6xl mb-2">${r.percent >= 70 ? '🥳' : '🌈'}</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 mb-1">
+              ${r.isAuto ? 'Đã hết giờ – Kết quả bài làm!' : 'Kết quả bài Test Tổng Hợp'}
+            </h2>
+            <p class="text-base sm:text-lg font-bold text-sky-600 mb-4">${cheer}</p>
+            <div class="inline-block bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-900 font-extrabold text-3xl px-8 py-3.5 rounded-3xl shadow-md">
+              ${r.correctCount} / ${r.total} (${r.percent}%)
+            </div>
           </div>
-          ${wrongListHtml}
+
+          <!-- Stats Summary -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-emerald-50 border-2 border-emerald-100 rounded-2xl p-3 text-center">
+              <div class="text-2xl font-extrabold text-emerald-600">${r.correctCount}</div>
+              <div class="text-xs font-bold text-slate-500 uppercase">Câu đúng</div>
+            </div>
+            <div class="bg-rose-50 border-2 border-rose-100 rounded-2xl p-3 text-center">
+              <div class="text-2xl font-extrabold text-rose-600">${r.wrongCount}</div>
+              <div class="text-xs font-bold text-slate-500 uppercase">Câu sai</div>
+            </div>
+            <div class="bg-amber-50 border-2 border-amber-100 rounded-2xl p-3 text-center">
+              <div class="text-2xl font-extrabold text-amber-600">${r.blankCount}</div>
+              <div class="text-xs font-bold text-slate-500 uppercase">Bỏ trống</div>
+            </div>
+            <div class="bg-sky-50 border-2 border-sky-100 rounded-2xl p-3 text-center">
+              <div class="text-2xl font-extrabold text-sky-600">${formatTime(r.timeTaken)}</div>
+              <div class="text-xs font-bold text-slate-500 uppercase">Thời gian làm</div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
           <div class="flex flex-wrap justify-center gap-3">
             <button onclick="testPhase='setup'; renderCurrentMode()" class="btn-bouncy bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold px-6 py-3 rounded-2xl">
-              ⚙️ Cài đặt bài khác
+              🔄 Làm lại bài khác
             </button>
-            ${testSessionWrong.length > 0 ? `
+            ${r.wrongItems.length > 0 ? `
               <button onclick="startTest('weak')" class="btn-bouncy bg-rose-500 hover:bg-rose-600 text-white font-extrabold px-6 py-3 rounded-2xl shadow-lg">
                 🔥 Ôn ngay các từ sai
               </button>
             ` : ''}
-            <button onclick="startTest()" class="btn-bouncy bg-sky-500 hover:bg-sky-600 text-white font-extrabold px-6 py-3 rounded-2xl shadow-lg">
-              🔄 Làm bài mới
-            </button>
+          </div>
+
+          <!-- Detailed Review -->
+          <div class="space-y-3 pt-2 border-t border-slate-100">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-500">
+              📋 Xem lại chi tiết từng câu (${r.total} câu)
+            </h3>
+            ${detailRowsHtml}
           </div>
         </div>
       `;
